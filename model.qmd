@@ -1,0 +1,84 @@
+---
+title: "model"
+format: html
+editor: visual
+---
+
+```{r}
+library(tidyverse)
+library(brms)
+library(cmdstanr)
+```
+
+```{r}
+data <- read_csv("processed_data.csv")
+data$"...1" <- NULL
+data
+```
+
+```{r}
+model <- brm(
+  deadly ~ age_group25 + age_group25_50 + age_group50 + exp_little + exp_moderate + exp_experienced + exp_unknown,
+  data = data,
+  family = bernoulli(link="logit"),
+  prior = prior(normal(0, 1), class="b")
+)
+```
+
+```{r}
+summary(model)
+```
+
+```{r}
+model_hier <- brm(
+  deadly ~ age_group25 + age_group25_50 + age_group50 + 
+            exp_little + exp_moderate + exp_experienced + exp_unknown + 
+            (1 | climbing_type),
+  data = data,
+  family = bernoulli(link = "logit"),
+  prior = c(
+    prior(normal(0, 1), class="b"),
+    prior(normal(0, 2), class = "Intercept")
+  ),
+  control = list(adapt_delta = 0.99)
+)
+```
+
+```{r}
+summary(model_hier)
+ranef(model_hier)
+```
+
+```{r}
+library(bayesplot)
+
+posterior <- as_draws_df(model)
+
+mcmc_areas(
+  posterior,
+  pars = c("b_age_group25", "b_age_group25_50", "b_age_group50",
+           "b_exp_little", "b_exp_moderate", "b_exp_experienced", "b_exp_unknown"),
+  prob = 0.95
+)
+
+posterior_hier <- as_draws_df(model_hier)
+
+mcmc_areas(
+  posterior_hier,
+  pars = c("b_age_group25", "b_age_group25_50", "b_age_group50",
+           "b_exp_little", "b_exp_moderate", "b_exp_experienced", "b_exp_unknown"),
+  prob = 0.95
+)
+```
+
+```{r}
+posterior_hier <- as_draws_df(model_hier)
+mcmc_areas(
+  posterior_hier,
+  pars = vars(starts_with("b_")),
+  prob = 0.95
+)
+posterior %>%
+  mutate(across(starts_with("b_"), exp)) %>% 
+  mcmc_areas(pars = vars(starts_with("b_")), prob = 0.95)
+```

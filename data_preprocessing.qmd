@@ -1,0 +1,84 @@
+---
+title: "data_preprocessing"
+format: html
+editor: visual
+---
+
+```{r}
+library(tidyverse)
+```
+
+```{r}
+df <- read_csv("accidents.csv")
+```
+
+```{r}
+# replace NA with 0
+df <- df %>% mutate(across(everything(), ~replace_na(., 0)))
+
+# change column names
+colnames(df) = c("age_group15", "age_group15_20", "age_group21_25", "age_group26_30", "age_group31_35", "age_group36_50", "age_group51_75", "age_group75", "exp_little", "exp_moderate", "exp_experienced", "exp_unknown", "deadly", "trad", "sport", "toprope", "solo", "bouldering")
+
+# replace other values than 0 or 1 with 1
+df[df != 0 & df != 1] <- 1
+
+# combine age groups (25, 25-50, 50+)
+age_groups25 = c("age_group15", "age_group15_20", "age_group21_25")
+age_groups25_50 = c("age_group26_30", "age_group31_35", "age_group36_50")
+age_groups50 = c("age_group51_75", "age_group75")
+
+df$age_group25 = apply(df[age_groups25], 1, function(x) {
+  ones <- which(x == 1)
+  if (length(ones) == 0) {
+    return(0)
+  } else {
+    return(1)
+  }
+})
+df$age_group25_50 = apply(df[age_groups25_50], 1, function(x) {
+  ones <- which(x == 1)
+  if (length(ones) == 0) {
+    return(0)
+  } else {
+    return(1)
+  }
+})
+df$age_group50 = apply(df[age_groups50], 1, function(x) {
+  ones <- which(x == 1)
+  if (length(ones) == 0) {
+    return(0)
+  } else {
+    return(1)
+  }
+})
+df <- df[ , !names(df) %in% age_groups25]
+df <- df[ , !names(df) %in% age_groups25_50]
+df <- df[ , !names(df) %in% age_groups50]
+
+
+# combine climbing types columns
+climbing_types <- c("trad", "sport", "toprope", "solo", "bouldering")
+
+df$climbing_type <- apply(df[climbing_types], 1, function(x) {
+  ones <- which(x == 1)
+  if (length(ones) == 0) {
+    return("none")
+  } else if (length(ones) == 1) {
+    return(climbing_types[ones])
+  } else {
+    return("mixed")
+  }
+})
+
+df <- df[ , !names(df) %in% climbing_types]
+
+# change column ordering
+df <- df[c("deadly", "age_group25", "age_group25_50", "age_group50", "exp_little", "exp_moderate", "exp_experienced", "exp_unknown", "climbing_type")]
+df
+
+```
+
+```{r}
+# write into a csv file
+write.csv(df, "processed_data.csv")
+```
